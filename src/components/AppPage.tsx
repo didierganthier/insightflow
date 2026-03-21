@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { DatasetInfo, NormalizedData, Step } from "@/lib/types";
+import { DatasetInfo, NormalizedData, AnalysisResult, CrossAnalysisResult, Step } from "@/lib/types";
 import { parseFile } from "@/lib/parser";
 import { analyzeDataset } from "@/lib/detector";
-import { normalizeMultiChoice } from "@/lib/transformer";
+import { normalizeMultiChoice, convertBinaryToOuiNon } from "@/lib/transformer";
 import FileUpload from "@/components/FileUpload";
 import DataDetection from "@/components/DataDetection";
 import TransformView from "@/components/TransformView";
@@ -27,6 +27,8 @@ export default function AppPage() {
     Record<string, string | number | null>[]
   >([]);
   const [fileName, setFileName] = useState("");
+  const [analysisResults, setAnalysisResults] = useState<AnalysisResult[]>([]);
+  const [crossResults, setCrossResults] = useState<CrossAnalysisResult[]>([]);
 
   const completeStep = (s: Step) => {
     setCompletedSteps((prev) => (prev.includes(s) ? prev : [...prev, s]));
@@ -38,9 +40,15 @@ export default function AppPage() {
     try {
       const rawData = await parseFile(file);
       const info = analyzeDataset(rawData, file.name);
+
+      // Convert inconsistent 0/1 columns to Oui/Non
+      const { convertedData, convertedColumns } = convertBinaryToOuiNon(info);
+      if (convertedColumns.length > 0) {
+        info.rawData = convertedData;
+      }
       setDataset(info);
 
-      // Auto-normalize
+      // Auto-normalize multi-choice columns
       const { normalizedData: normData, transformations: transforms } =
         normalizeMultiChoice(info);
       setNormalizedData(normData);
@@ -172,7 +180,12 @@ export default function AppPage() {
                 Lancez des NB.SI, pourcentages, moyennes et analyses croisées sur vos données transformées.
               </p>
             </div>
-            <AnalyticsPanel data={normalizedData} dataset={dataset} />
+            <AnalyticsPanel
+              data={normalizedData}
+              dataset={dataset}
+              onAnalysisResults={(results) => setAnalysisResults(results)}
+              onCrossResults={(result) => setCrossResults(result ? [result] : [])}
+            />
           </div>
         )}
 
@@ -185,7 +198,12 @@ export default function AppPage() {
                 Téléchargez votre jeu de données nettoyé et prêt à l&apos;analyse.
               </p>
             </div>
-            <ExportPanel data={normalizedData} fileName={fileName} />
+            <ExportPanel
+              data={normalizedData}
+              fileName={fileName}
+              analysisResults={analysisResults}
+              crossResults={crossResults}
+            />
           </div>
         )}
 

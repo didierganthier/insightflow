@@ -17,6 +17,8 @@ import { BarChart3, PieChart, TrendingUp, ArrowDownUp, Users, Zap, BookOpen } fr
 interface AnalyticsPanelProps {
   data: Record<string, string | number | null>[];
   dataset: DatasetInfo;
+  onAnalysisResults?: (results: AnalysisResult[]) => void;
+  onCrossResults?: (result: CrossAnalysisResult | null) => void;
 }
 
 const truncate = (s: string, max: number) =>
@@ -36,7 +38,7 @@ function findDemographicColumns(dataset: DatasetInfo) {
   return { sexeCol, ageCol };
 }
 
-export default function AnalyticsPanel({ data, dataset }: AnalyticsPanelProps) {
+export default function AnalyticsPanel({ data, dataset, onAnalysisResults, onCrossResults }: AnalyticsPanelProps) {
   const [selectedColumn, setSelectedColumn] = useState<string>("");
   const [groupByColumn, setGroupByColumn] = useState<string>("");
   const [analyzeColumn, setAnalyzeColumn] = useState<string>("");
@@ -74,6 +76,8 @@ export default function AnalyticsPanel({ data, dataset }: AnalyticsPanelProps) {
     const insights = generateQuickInsights(data, dataset);
     setAnalysisResults(insights);
     setCrossResults(null);
+    onAnalysisResults?.(insights);
+    onCrossResults?.(null);
   };
 
   const handleColumnAnalysis = () => {
@@ -91,6 +95,8 @@ export default function AnalyticsPanel({ data, dataset }: AnalyticsPanelProps) {
 
     setAnalysisResults(results);
     setCrossResults(null);
+    onAnalysisResults?.(results);
+    onCrossResults?.(null);
   };
 
   const handleCrossAnalysis = () => {
@@ -98,17 +104,22 @@ export default function AnalyticsPanel({ data, dataset }: AnalyticsPanelProps) {
     const result = crossAnalysis(data, groupByColumn, analyzeColumn, crossMetric);
     setCrossResults(result);
     setAnalysisResults([]);
+    onCrossResults?.(result);
+    onAnalysisResults?.([]);
   };
 
   const handleQuickBreakdown = (demoCol: string) => {
     const results: AnalysisResult[] = [];
     results.push(calculatePercentages(data, demoCol));
     setAnalysisResults(results);
+    onAnalysisResults?.(results);
     const first = dataset.columns.find(
       (c) => c.name !== demoCol && (c.type === "text" || c.isMultiChoice) && c.uniqueValues.length <= 20
     );
     if (first) {
-      setCrossResults(crossAnalysis(data, demoCol, first.name, "percentage"));
+      const cr = crossAnalysis(data, demoCol, first.name, "percentage");
+      setCrossResults(cr);
+      onCrossResults?.(cr);
     }
   };
 
@@ -118,6 +129,8 @@ export default function AnalyticsPanel({ data, dataset }: AnalyticsPanelProps) {
     const result = countWithConditions(data, validConditions);
     setAnalysisResults([result]);
     setCrossResults(null);
+    onAnalysisResults?.([result]);
+    onCrossResults?.(null);
   };
 
   const handleMoyenneSi = () => {
@@ -125,6 +138,8 @@ export default function AnalyticsPanel({ data, dataset }: AnalyticsPanelProps) {
     const result = conditionalAverage(data, moysiAvgCol, moysiCondCol, moysiCondVal);
     setAnalysisResults([result]);
     setCrossResults(null);
+    onAnalysisResults?.([result]);
+    onCrossResults?.(null);
   };
 
   return (
@@ -163,11 +178,15 @@ export default function AnalyticsPanel({ data, dataset }: AnalyticsPanelProps) {
             {sexeCol && ageCol && (
               <button
                 onClick={() => {
-                  setCrossResults(crossAnalysis(data, sexeCol.name, ageCol.name, "count"));
-                  setAnalysisResults([
+                  const cr = crossAnalysis(data, sexeCol.name, ageCol.name, "count");
+                  const ar = [
                     calculatePercentages(data, sexeCol.name),
                     calculatePercentages(data, ageCol.name),
-                  ]);
+                  ];
+                  setCrossResults(cr);
+                  setAnalysisResults(ar);
+                  onCrossResults?.(cr);
+                  onAnalysisResults?.(ar);
                 }}
                 className="flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700 transition-colors"
               >
